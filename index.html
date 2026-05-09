@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ван ту фри во файф</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    height: 100vh;
+    background: #0a0a0a;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+}
+
+/* фон */
+#bg {
+    position: absolute;
+    inset: 0;
+    filter: blur(6px);
+}
+
+/* общий контейнер */
+.wrapper {
+    display: flex;
+    gap: 30px;
+    z-index: 2;
+}
+
+/* карточки */
+.card {
+    backdrop-filter: blur(20px);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    box-shadow: 0 0 40px rgba(255,255,255,0.1);
+}
+
+/* левая */
+.container {
+    padding: 40px 60px;
+    text-align: center;
+}
+
+h1 {
+    font-size: 40px;
+    margin-bottom: 10px;
+}
+
+p {
+    opacity: 0.7;
+}
+
+.highlight {
+    margin-top: 20px;
+    color: #ccc;
+}
+
+/* окно игры */
+.game {
+    width: 400px;
+    height: 200px;
+    position: relative;
+    overflow: hidden;
+}
+
+#gameCanvas {
+    width: 100%;
+    height: 100%;
+}
+
+.score {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 14px;
+    opacity: 0.7;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="wrapper">
+    <!-- текст -->
+    <div class="card container">
+        <h1>TSEP0V</h1>
+        <p>сервер был крашнут</p>
+        <div class="highlight">by ds:tsep0v</div>
+    </div>
+
+    <!-- игра -->
+    <div class="card game">
+        <canvas id="gameCanvas"></canvas>
+        <div class="score" id="score">0</div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 400;
+canvas.height = 200;
+
+let dino = {
+    x: 40,
+    y: 140,
+    w: 26,
+    h: 26,
+    vy: 0,
+    jumping: false,
+    frame: 0
+};
+
+let gravity = 0.6;
+let speed = 4;
+
+let obstacles = [];
+let score = 0;
+let gameOver = false;
+
+/* прыжок + рестарт */
+document.addEventListener("keydown", e => {
+    if ((e.code === "Space" || e.code === "ArrowUp")) {
+        if (gameOver) {
+            restartGame();
+        } else if (!dino.jumping) {
+            dino.vy = -11;
+            dino.jumping = true;
+        }
+    }
+});
+
+/* рестарт */
+function restartGame() {
+    obstacles = [];
+    score = 0;
+    speed = 4;
+    gameOver = false;
+    dino.y = 140;
+    dino.vy = 0;
+}
+
+/* спавн */
+setInterval(() => {
+    if (!gameOver) {
+        obstacles.push({ x: 420, y: 150, w: 14, h: 30 });
+    }
+}, 1400);
+
+/* динозавр */
+function drawDino() {
+    ctx.fillStyle = "white";
+
+    ctx.fillRect(dino.x, dino.y, 18, 18);
+    ctx.fillRect(dino.x + 14, dino.y - 6, 12, 12);
+
+    ctx.fillStyle = "black";
+    ctx.fillRect(dino.x + 22, dino.y - 2, 2, 2);
+
+    ctx.fillStyle = "white";
+    ctx.fillRect(dino.x - 6, dino.y + 6, 6, 4);
+
+    if (Math.floor(dino.frame / 6) % 2 === 0) {
+        ctx.fillRect(dino.x + 2, dino.y + 18, 4, 8);
+        ctx.fillRect(dino.x + 10, dino.y + 18, 4, 6);
+    } else {
+        ctx.fillRect(dino.x + 2, dino.y + 18, 4, 6);
+        ctx.fillRect(dino.x + 10, dino.y + 18, 4, 8);
+    }
+}
+
+/* игра */
+function update() {
+    ctx.clearRect(0, 0, 400, 200);
+
+    ctx.fillStyle = "#888";
+    ctx.fillRect(0, 180, 400, 2);
+
+    dino.frame++;
+
+    if (!gameOver) {
+        if (dino.jumping) {
+            dino.vy += gravity;
+            dino.y += dino.vy;
+
+            if (dino.y >= 140) {
+                dino.y = 140;
+                dino.jumping = false;
+            }
+        }
+    }
+
+    drawDino();
+
+    ctx.fillStyle = "white";
+
+    for (let i = 0; i < obstacles.length; i++) {
+        let o = obstacles[i];
+
+        if (!gameOver) o.x -= speed;
+
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.fillRect(o.x - 4, o.y + 10, 4, 6);
+        ctx.fillRect(o.x + o.w, o.y + 6, 4, 8);
+
+        if (
+            !gameOver &&
+            dino.x < o.x + o.w &&
+            dino.x + dino.w > o.x &&
+            dino.y < o.y + o.h &&
+            dino.y + dino.h > o.y
+        ) {
+            gameOver = true;
+        }
+
+        if (o.x < -30) {
+            obstacles.splice(i, 1);
+            score++;
+            speed += 0.1;
+            i--;
+        }
+    }
+
+    document.getElementById("score").innerText = score;
+
+    /* === GAME OVER текст === */
+    if (gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.5)";
+        ctx.fillRect(0, 0, 400, 200);
+
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+
+        ctx.font = "20px Arial";
+        ctx.fillText("лох ебаный", 200, 90);
+
+        ctx.font = "12px Arial";
+        ctx.fillText("пробел нажми что бы сначала", 200, 120);
+    }
+
+    requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
